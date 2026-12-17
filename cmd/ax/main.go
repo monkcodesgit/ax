@@ -447,6 +447,13 @@ func runGet(serverURL, atespace string, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("specify resource to get (e.g. 'ax get tasks' or 'ax get task <name>')")
 	}
+	// ax get takes no flags of its own, so a dash argument would otherwise be
+	// read as a resource name.
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			return fmt.Errorf("unknown flag %q for ax get", arg)
+		}
+	}
 
 	resource := strings.ToLower(args[0])
 
@@ -605,7 +612,10 @@ func runDescribe(serverURL, atespace string, args []string) error {
 	if len(args) < 2 {
 		return fmt.Errorf("usage: ax describe <task|workspace|gateway|model> <name>")
 	}
-	kind := strings.ToLower(args[0])
+	kind, err := normalizeKind(args[0])
+	if err != nil {
+		return err
+	}
 	name := args[1]
 
 	client, conn, err := getAXClient(serverURL)
@@ -617,7 +627,7 @@ func runDescribe(serverURL, atespace string, args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	if kind == "model" || kind == "models" {
+	if kind == v1alpha1.KindModel {
 		m, err := client.GetModel(ctx, &v1alpha1.GetModelRequest{Atespace: atespace, Name: name})
 		if err != nil {
 			return fmt.Errorf("getting model %q: %w", name, err)
@@ -658,7 +668,7 @@ func runDescribe(serverURL, atespace string, args []string) error {
 		return nil
 	}
 
-	if kind == "gateway" || kind == "gateways" {
+	if kind == v1alpha1.KindGateway {
 		gw, err := client.GetGateway(ctx, &v1alpha1.GetGatewayRequest{Atespace: atespace, Name: name})
 		if err != nil {
 			return fmt.Errorf("getting gateway %q: %w", name, err)
@@ -691,7 +701,7 @@ func runDescribe(serverURL, atespace string, args []string) error {
 		return nil
 	}
 
-	if kind == "workspace" || kind == "workspaces" {
+	if kind == v1alpha1.KindWorkspace {
 		ws, err := client.GetWorkspace(ctx, &v1alpha1.GetWorkspaceRequest{Atespace: atespace, Name: name})
 		if err != nil {
 			return fmt.Errorf("getting workspace %q: %w", name, err)

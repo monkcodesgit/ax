@@ -811,3 +811,29 @@ func TestRunDescribeShowsLiveActorUID(t *testing.T) {
 		})
 	}
 }
+
+func TestRunGetRejectsFlags(t *testing.T) {
+	// The server address is never dialed: the arguments are refused first.
+	const unreachable = "127.0.0.1:1"
+	for _, args := range [][]string{
+		{"tasks", "-A"},
+		{"tasks", "-o", "yaml"},
+		{"task", "--all-atespaces"},
+		{"-A", "tasks"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			err := runGet(unreachable, "default", args)
+			if err == nil || !strings.Contains(err.Error(), "unknown flag") {
+				t.Fatalf("runGet(%q) = %v, want an unknown flag error", args, err)
+			}
+		})
+	}
+}
+
+func TestRunDescribeRejectsUnknownKind(t *testing.T) {
+	// The server address is never dialed: the kind is refused first.
+	err := runDescribe("127.0.0.1:1", "default", []string{"widget", "foo"})
+	if err == nil || !strings.Contains(err.Error(), `unsupported kind "widget"`) {
+		t.Fatalf("runDescribe(widget foo) = %v, want an unsupported kind error", err)
+	}
+}
